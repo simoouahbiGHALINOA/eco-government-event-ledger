@@ -1,17 +1,36 @@
 # Architecture
 
-## Purpose
+## Purpose and domain
 
-A durable event-ledger service using append-only records and deterministic integrity verification.
+The ledger records administrative lifecycle events associated with a government
+service resource, such as an application, permit, or benefit case. The persisted
+event sequence is the source of truth; current-state projections are outside this
+package's scope.
 
-## Domain
+## Write path
 
-The service is scoped to public administration cases and process-step records.
+`GovernmentEventLedger.append` validates stable identifiers, requires an object
+payload containing finite JSON values, enforces a 1 MiB payload ceiling, and
+normalizes timezone-aware timestamps to UTC. Payloads are serialized canonically
+(sorted keys, compact separators, UTF-8).
 
-## Persistence
+SQLite starts an immediate transaction before selecting the current tail. This
+serializes sequence allocation across concurrent writers. Each row stores its
+sequence, event metadata, canonical payload, prior digest, and its own SHA-256
+digest. The digest covers every stored field and the prior digest, starting from
+a fixed all-zero genesis digest.
 
-Records use SQLite and immutable digest-linked event rows. Verification recomputes every digest in sequence order.
+## Integrity and reads
+
+SQLite triggers reject normal updates and deletes. `verify()` checks contiguous
+sequence numbers, previous-digest links, and recomputed digests from the beginning
+of the chain. Paginated reads preserve ascending sequence order. Triggers are
+defense-in-depth, not a security boundary: a database administrator can remove
+them, so verification and protected backups are still required.
 
 ## Boundaries
 
-External systems, identity providers, distributed transactions, and cloud hosting are intentionally not included.
+The library is a local SQLite component; it does not authenticate actors, sign
+events, replicate data, encrypt databases, or establish legal non-repudiation.
+Applications handling sensitive records must add suitable authorization, data
+minimization, retention, encryption, backup, and audit controls.

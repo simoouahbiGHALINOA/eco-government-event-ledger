@@ -16,3 +16,6 @@ eco-government-event-ledger = "eco_government_event_ledger.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+line-length = 100
